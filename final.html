@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Everybody Up 1 - Units 3 & 4</title>
+    <style>
+        :root { --blue: #0288d1; --red: #e53935; --yellow: #fdd835; --green: #43a047; }
+        body { font-family: 'Comic Sans MS', cursive, sans-serif; background: #e1f5fe; display: flex; flex-direction: column; align-items: center; margin: 0; }
+        .title-banner { background: #fff; width: 100%; text-align: center; padding: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-bottom: 5px solid var(--blue); }
+        .game-wrapper { display: flex; gap: 30px; padding: 20px; align-items: flex-start; }
+        #board { 
+            display: grid; grid-template-columns: repeat(5, 110px); 
+            grid-template-rows: repeat(4, 110px); gap: 10px; 
+            background: #fff; padding: 15px; border-radius: 20px; position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 6px solid #01579b;
+        }
+        .cell { 
+            width: 110px; height: 110px; border-radius: 12px; display: flex; 
+            align-items: center; justify-content: center; font-size: 28px;
+            font-weight: 900; color: #fff; position: relative; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        .cell:nth-child(odd) { background: #4fc3f7; }
+        .cell:nth-child(even) { background: #ff8a65; }
+        .cell.ladder::after { content: '🪜'; position: absolute; top: 5px; right: 5px; font-size: 22px; }
+        .cell.snake::after { content: '🐍'; position: absolute; top: 5px; right: 5px; font-size: 22px; }
+        .pawn { 
+            width: 40px; height: 40px; border-radius: 50%; position: absolute; 
+            transition: all 0.6s ease; z-index: 10; border: 3px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        #p1 { background: #0d47a1; } #p2 { background: #b71c1c; }
+        .panel { width: 280px; display: flex; flex-direction: column; gap: 15px; }
+        .card { background: #fff; padding: 15px; border-radius: 15px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-bottom: 4px solid #ddd; }
+        .card.active { border-color: #4caf50; border-width: 4px; background: #f1f8e9; }
+        #roll-btn { background: #ff9800; color: white; border: none; padding: 12px 30px; font-size: 20px; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 0 #e65100; }
+        #roll-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #e65100; }
+        #modal { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #fff; padding: 25px; border-radius: 25px; z-index: 100;
+            width: 450px; text-align: center; box-shadow: 0 0 150px rgba(0,0,0,0.7); border: 8px solid var(--blue);
+        }
+        .overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.8); z-index: 95; }
+        #q-img { width: 200px; height: 200px; object-fit: contain; margin-bottom: 10px; background: #f9f9f9; border-radius: 15px; }
+        .opt { display: block; width: 100%; padding: 12px; margin: 8px 0; border: 2px solid #eee; border-radius: 10px; cursor: pointer; font-size: 18px; font-weight: bold; }
+        .opt:hover { background: #e1f5fe; border-color: var(--blue); }
+    </style>
+</head>
+<body>
+
+<div class="title-banner"><h1>EVERYBODY UP 1: UNIT 3 & 4</h1></div>
+
+<div class="game-wrapper">
+    <div id="board">
+        <div id="p1" class="pawn"></div>
+        <div id="p2" class="pawn"></div>
+    </div>
+    <div class="panel">
+        <div id="card-0" class="card active"><h3 style="color:#0d47a1; margin:0;">TEAM BLUE</h3><p>Ô số: <span id="pos-0">1</span></p></div>
+        <div id="card-1" class="card"><h3 style="color:#b71c1c; margin:0;">TEAM RED</h3><p>Ô số: <span id="pos-1">1</span></p></div>
+        <div class="card">
+            <div id="dice" style="font-size: 60px;">🎲</div>
+            <button id="roll-btn">ROLL DICE</button>
+        </div>
+    </div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div id="modal">
+    <h2 id="turn-info">Lượt của bạn</h2>
+    <img id="q-img" src="" alt="Question">
+    <p id="q-text" style="font-size: 20px; font-weight: bold;"></p>
+    <div id="options-box"></div>
+</div>
+
+<script>
+    const questions = [
+        // Unit 3: Birthday Party
+        { q: "How many balloons? (11)", img: "https://img.icons8.com/color/180/number-11.png", a: ["Eleven", "Twelve", "Thirteen"], c: 0 },
+        { q: "What's this? This is ____. (🍰)", img: "https://img.icons8.com/color/180/cake.png", a: ["Pizza", "Cake", "Bread"], c: 1 },
+        { q: "I like ____. (🍕)", img: "https://img.icons8.com/color/180/pizza.png", a: ["Ice cream", "Cake", "Pizza"], c: 2 },
+        { q: "How many? (15)", img: "https://img.icons8.com/color/180/number-15.png", a: ["Fifteen", "Fourteen", "Sixteen"], c: 0 },
+        { q: "What do you want? (🍦)", img: "https://img.icons8.com/color/180/ice-cream-cone.png", a: ["Milk", "Ice cream", "Chicken"], c: 1 },
+        { q: "How many? (20)", img: "https://img.icons8.com/color/180/number-20.png", a: ["Ten", "Twenty", "Twelve"], c: 1 },
+        { q: "I want ____. (🍗)", img: "https://img.icons8.com/color/180/fried-chicken.png", a: ["Chicken", "Fish", "Pizza"], c: 0 },
+        { q: "How many? (13)", img: "https://img.icons8.com/color/180/number-13.png", a: ["Three", "Thirteen", "Thirty"], c: 1 },
+        { q: "How many? (12)", img: "https://img.icons8.com/color/180/number-12.png", a: ["Twelve", "Two", "Twenty"], c: 0 },
+        { q: "Happy ____ to you!", img: "https://img.icons8.com/color/180/birthday.png", a: ["Birthday", "Home", "School"], c: 0 },
+        // Unit 4: Home
+        { q: "Who is he? ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-075.jpg", a: ["Brother", "Father", "Grandfather"], c: 1 },
+        { q: "Who is she? ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-074.jpg", a: ["Mother", "Sister", "Grandmother"], c: 0 },
+        { q: "Who's this? ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-079.jpg", a: ["Uncle", "Father", "Grandfather"], c: 2 },
+        { q: "Who's this? ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-078.jpg", a: ["Grandmother", "Mother", "Sister"], c: 0 },
+        { q: "This is my ____. ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-077.jpg", a: ["Brother", "Sister", "Baby"], c: 1 },
+        { q: "I _____ pizza. (👍)", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-084.jpg", a: ["like", "don't like"], c: 0 },
+        { q: "This is my ____. ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-076.jpg", a: ["Sister", "Brother", "Father"], c: 1 },
+        { q: "I _____ fish. (👎)", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-082.jpg", a: ["don't like", "like"], c: 0 },
+        { q: "What's this? This is _____. ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-085.jpg", a: ["Ice cream", "Bread", "Rice"], c: 2 },
+        { q: "What's this? This is _____. ", img: "https://elt.oup.com/elt/students/everybodyup/picturedictionary/everybodyup-1-pd-087.jpg", a: ["Cake", "Bread", "Chicken"], c: 1 }
+    ];
+
+    const specials = { 
+        3: { to: 11, msg: "🪜 LADDER! Wow!" }, 
+        7: { to: 15, msg: "🪜 LADDER! Good job!" }, 
+        14: { to: 4, msg: "🐍 SNAKE! Oh no!" }, 
+        19: { to: 8, msg: "🐍 SNAKE! Sorry!" } 
+    };
+
+    let pos = [1, 1], turn = 0;
+
+    function init() {
+        const b = document.getElementById('board');
+        for (let i = 20; i >= 1; i--) {
+            const c = document.createElement('div');
+            c.className = 'cell' + (specials[i] ? (specials[i].to > i ? ' ladder' : ' snake') : '');
+            c.id = `cell-${i}`; c.innerText = i; b.appendChild(c);
+        }
+        update();
+    }
+
+    function update() {
+        pos.forEach((p, i) => {
+            const c = document.getElementById(`cell-${p}`);
+            const pawn = document.getElementById(`p${i+1}`);
+            pawn.style.left = (c.offsetLeft + (i === 0 ? 10 : 55)) + 'px';
+            pawn.style.top = (c.offsetTop + 35) + 'px';
+            document.getElementById(`pos-${i}`).innerText = p;
+        });
+    }
+
+    document.getElementById('roll-btn').onclick = () => {
+        const d = Math.floor(Math.random() * 6) + 1;
+        document.getElementById('dice').innerText = ['⚀','⚁','⚂','⚃','⚄','⚅'][d-1];
+        const q = questions[Math.floor(Math.random() * questions.length)];
+        document.getElementById('turn-info').innerText = `TEAM ${turn === 0 ? 'BLUE' : 'RED'}'S TURN`;
+        document.getElementById('q-img').src = q.img;
+        document.getElementById('q-text').innerText = q.q;
+        const box = document.getElementById('options-box'); box.innerHTML = '';
+        q.a.forEach((o, idx) => {
+            const btn = document.createElement('button'); btn.className = 'opt'; btn.innerText = o;
+            btn.onclick = () => {
+                if(idx === q.c) { pos[turn] = Math.min(20, pos[turn] + d); update(); setTimeout(check, 500); }
+                else { alert("WRONG! Next team."); next(); }
+                document.getElementById('modal').style.display = 'none';
+                document.getElementById('overlay').style.display = 'none';
+            };
+            box.appendChild(btn);
+        });
+        document.getElementById('modal').style.display = 'block'; document.getElementById('overlay').style.display = 'block';
+    };
+
+    function check() {
+        if(specials[pos[turn]]) { alert(specials[pos[turn]].msg); pos[turn] = specials[pos[turn]].to; update(); }
+        if(pos[turn] === 20) { alert(`TEAM ${turn === 0 ? 'BLUE' : 'RED'} WIN!`); location.reload(); }
+        else next();
+    }
+
+    function next() {
+        document.getElementById(`card-${turn}`).classList.remove('active');
+        turn = turn === 0 ? 1 : 0;
+        document.getElementById(`card-${turn}`).classList.add('active');
+    }
+    init();
+</script>
+</body>
+</html>
